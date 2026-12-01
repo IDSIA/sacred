@@ -414,7 +414,9 @@ class Experiment(Ingredient):
         Parameters
         ----------
         filename
-            name of the file to be stored as artifact
+            Path to an existing file to store as an artifact. A ``bytes`` value
+            is interpreted as a filesystem path. To record binary data held in
+            memory, write it to a file and pass that file's path.
         name
             optionally set the name of the artifact.
             Defaults to the relative file-path.
