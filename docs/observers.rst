@@ -872,6 +872,47 @@ to instantiate the queue based version.
     )
 
 
+.. _parallel_runs:
+
+Parallel Runs
+=============
+When running multiple experiments concurrently across processes or machines,
+observers differ in how they allocate run IDs and handle concurrent writes.
+If multiple observers are attached to a run and ``--id`` is not set, the
+observer with the highest ``priority`` determines ``_id`` during
+``started_event`` and passes it to the remaining observers.
+
+  * **MongoObserver**: Safe for parallel runs. MongoDB handles concurrent
+    connections and writes. When ``_id`` is omitted, ``MongoObserver``
+    retries insertion on duplicate key errors until it claims a unique run ID,
+    and subsequent updates target that run's own document.
+  * **FileStorageObserver**: Handles concurrent run directory creation when
+    ``_id`` is omitted by catching ``FileExistsError`` and incrementing the
+    candidate ID (up to 1000 attempts). After initialization, each run writes
+    into its own subdirectory. Shared ``_sources`` and ``_resources``
+    directories check file existence without locking before copying, so
+    concurrent runs introducing the same new source or resource file can race
+    when copying that file.
+  * **SqlObserver**: Uses a thread-local ``scoped_session`` and a thread lock
+    around commits for thread safety within a process. Multi-process
+    concurrency depends on the database backend: server databases such as
+    PostgreSQL support concurrent writers, while SQLite has limited concurrent
+    write support. When ``_id`` is omitted, ``SqlObserver`` queries the
+    maximum existing ``Run.id`` without a cross-process lock, so passing
+    distinct ``--id`` values or placing a higher-priority observer first avoids
+    ID collisions when starting runs simultaneously.
+  * **TinyDbObserver**: Not safe for concurrent parallel runs writing to the
+    same directory. All runs share a single ``metadata.json`` file without
+    cross-process file locking.
+  * **S3Observer** and **GoogleCloudStorageObserver**: Compute ``max_run_id + 1``
+    when ``_id`` is omitted and raise ``FileExistsError`` if that target prefix
+    already contains objects, without retrying. Concurrent starts should pass
+    distinct ``--id`` values.
+  * **QueueObserver**: Buffers events in a background thread within each
+    process and delegates ``started_event`` synchronously, so its multi-process
+    concurrency behavior matches the wrapped observer.
+
+
 Events
 ======
 A ``started_event`` is fired when a run starts.
