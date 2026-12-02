@@ -71,6 +71,18 @@ Sacred generates these seeds and PRNGS in a hierarchical way. That makes the
 calls to ``A`` and ``B`` independent from one another. So ``B`` would give the
 same results in both cases.
 
+.. note::
+    During initialization, Sacred assigns one PRNG seed to every captured
+    function registered on an ``Experiment`` or ``Ingredient`` (including
+    functions decorated with ``@ex.capture``, ``@ex.command``, ``@ex.main``,
+    ``@ex.automain``, ``@ex.pre_run_hook``, and ``@ex.post_run_hook``) in the
+    order they are defined. Sacred draws a seed from the parent PRNG for each
+    registered captured function even if that function is never called or does
+    not accept ``_seed`` or ``_rnd``. As a result, changing the runtime call
+    order does not affect ``_seed`` or ``_rnd`` across different captured
+    functions, while adding, removing, or reordering captured function
+    definitions changes the seeds assigned to subsequent captured functions.
+
 
 
 
