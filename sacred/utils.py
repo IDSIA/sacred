@@ -4,8 +4,8 @@
 import collections
 import contextlib
 import importlib
+import importlib.util
 import logging
-import pkgutil
 import re
 import shlex
 import sys
@@ -674,8 +674,10 @@ def apply_backspaces_and_linefeeds(text):
 def module_exists(modname):
     """Checks if a module exists without actually importing it."""
     try:
-        return pkgutil.find_loader(modname) is not None
-    except ImportError:
+        # pkgutil.find_loader() was removed in Python 3.14; this is what it did.
+        spec = importlib.util.find_spec(modname)
+        return spec is not None and spec.loader is not None
+    except (ImportError, AttributeError, TypeError, ValueError):
         # TODO: Temporary fix for tf 1.14.0.
         # Should be removed once fixed in tf.
         return True
